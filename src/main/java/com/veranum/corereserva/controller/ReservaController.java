@@ -4,6 +4,9 @@ import com.veranum.corereserva.dto.ApiResponse;
 import com.veranum.corereserva.dto.ReservaRequest;
 import com.veranum.corereserva.dto.ReservaResponse;
 import com.veranum.corereserva.service.ReservaService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 
@@ -13,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+
+@Tag(name = "Gestión de Reservas",description = "Operaciones para crear, consultar, actualizar, cancelar y eliminar reservas")
 @RestController
 @RequestMapping("/api/v1/reservas")
 public class ReservaController {
@@ -24,6 +29,25 @@ public class ReservaController {
 
         this.reservaService = reservaService;
     }
+
+@Operation(
+        summary = "Crear una reserva",
+        description = "Crea una nueva reserva validando usuario, habitación, fechas, capacidad y disponibilidad"
+)
+@ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "201",
+                description = "Reserva creada correctamente"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "400",
+                description = "Datos inválidos o regla de negocio incumplida"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "404",
+                description = "Usuario o habitación no encontrada"
+        )
+})
 
     @PostMapping
     public ResponseEntity<ApiResponse<ReservaResponse>>
@@ -45,6 +69,17 @@ public class ReservaController {
         );
     }
 
+        @Operation(
+        summary = "Listar todas las reservas",
+        description = "Obtiene todas las reservas registradas en el sistema"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reservas obtenidas correctamente"
+        )
+})
+
     @GetMapping
     public ResponseEntity<ApiResponse<List<ReservaResponse>>>
     obtenerTodas() {
@@ -58,6 +93,22 @@ public class ReservaController {
                 )
         );
     }
+
+        @Operation(
+        summary = "Buscar reserva por ID",
+        description = "Obtiene una reserva específica utilizando su identificador"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reserva encontrada"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "404",
+                description = "Reserva no encontrada"
+        )
+})
+
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ReservaResponse>>
@@ -73,6 +124,20 @@ public class ReservaController {
         );
     }
 
+
+        @Operation(
+        summary = "Buscar reservas por usuario",
+        description = "Obtiene el historial de reservas asociado al RUT de un usuario"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reservas del usuario obtenidas correctamente"
+        )
+})
+
+
+
     @GetMapping("/usuario/{rut}")
     public ResponseEntity<ApiResponse<List<ReservaResponse>>>
     obtenerPorRut(@PathVariable String rut) {
@@ -86,6 +151,25 @@ public class ReservaController {
                 )
         );
     }
+
+        @Operation(
+        summary = "Actualizar una reserva",
+        description = "Actualiza los datos de una reserva validando nuevamente sus reglas de negocio"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reserva actualizada correctamente"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "400",
+                description = "Datos inválidos o regla de negocio incumplida"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "404",
+                description = "Reserva no encontrada"
+        )
+})
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ReservaResponse>>
@@ -106,6 +190,25 @@ public class ReservaController {
         );
     }
 
+        @Operation(
+        summary = "Cancelar una reserva",
+        description = "Cambia el estado de una reserva a CANCELADA"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reserva cancelada correctamente"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "400",
+                description = "La reserva no puede ser cancelada"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "404",
+                description = "Reserva no encontrada"
+        )
+})
+
     @PutMapping("/{id}/cancelar")
     public ResponseEntity<ApiResponse<ReservaResponse>>
     cancelarReserva(@PathVariable Long id) {
@@ -119,6 +222,21 @@ public class ReservaController {
                 )
         );
     }
+
+        @Operation(
+        summary = "Eliminar una reserva",
+        description = "Elimina una reserva utilizando su identificador"
+)
+        @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "200",
+                description = "Reserva eliminada correctamente"
+        ),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "404",
+                description = "Reserva no encontrada"
+        )
+})
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Object>>
