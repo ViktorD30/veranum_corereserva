@@ -1,3 +1,4 @@
+
 package com.veranum.corereserva.service;
 
 import com.veranum.corereserva.client.HabitacionClient;
@@ -12,6 +13,8 @@ import com.veranum.corereserva.repository.ReservaRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.temporal.ChronoUnit;
@@ -37,25 +40,30 @@ public class ReservaService {
         this.habitacionClient = habitacionClient;
     }
 
-    public ReservaResponse crearReserva(ReservaRequest request) {
+
+
+    public ReservaResponse crearReserva(
+            ReservaRequest request,
+            String rutAutenticado,
+            String rol) {
+
+
+        validarAccesoReserva(
+                request.getRutUsuario(),
+                rutAutenticado,
+                rol
+        );
 
         log.info(
                 "Iniciando reserva para usuario {}",
                 request.getRutUsuario()
         );
 
+
         validarFechas(request);
 
-        boolean usuarioValido =
-                usuarioClient.validarUsuarioParaReserva(
-                        request.getRutUsuario()
-                );
+        validarUsuario(request.getRutUsuario());
 
-        if (!usuarioValido) {
-            throw new BusinessException(
-                    "El usuario no está habilitado para realizar reservas"
-            );
-        }
 
         HabitacionResponse habitacion =
                 habitacionClient.obtenerHabitacion(
@@ -65,6 +73,7 @@ public class ReservaService {
         validarHabitacion(habitacion);
         validarCapacidad(request, habitacion);
 
+
         long superpuestas =
                 reservaRepository.contarReservasSuperpuestas(
                         request.getHabitacionId(),
@@ -73,10 +82,12 @@ public class ReservaService {
                 );
 
         if (superpuestas > 0) {
+
             throw new BusinessException(
                     "La habitación ya se encuentra reservada en las fechas seleccionadas"
             );
         }
+
 
         long noches = ChronoUnit.DAYS.between(
                 request.getFechaIngreso(),
@@ -86,16 +97,29 @@ public class ReservaService {
         double total =
                 noches * habitacion.getPrecioPorNoche();
 
+
         Reserva reserva = new Reserva();
 
         reserva.setRutUsuario(request.getRutUsuario());
-        reserva.setHabitacionId(request.getHabitacionId());
-        reserva.setFechaIngreso(request.getFechaIngreso());
-        reserva.setFechaSalida(request.getFechaSalida());
+
+        reserva.setHabitacionId(
+                request.getHabitacionId()
+        );
+
+        reserva.setFechaIngreso(
+                request.getFechaIngreso()
+        );
+
+        reserva.setFechaSalida(
+                request.getFechaSalida()
+        );
+
         reserva.setCantidadHuespedes(
                 request.getCantidadHuespedes()
         );
+
         reserva.setCostoTotal(total);
+
         reserva.setEstado("CONFIRMADA");
 
         Reserva guardada =
@@ -110,6 +134,8 @@ public class ReservaService {
         return convertirResponse(guardada);
     }
 
+
+
     public List<ReservaResponse> obtenerTodas() {
 
         return reservaRepository.findAll()
@@ -118,14 +144,37 @@ public class ReservaService {
                 .toList();
     }
 
-    public ReservaResponse obtenerPorId(Long id) {
+
+    public ReservaResponse obtenerPorId(
+            Long id,
+            String rutAutenticado,
+            String rol) {
 
         Reserva reserva = buscarEntidad(id);
+
+
+        validarAccesoReserva(
+                reserva.getRutUsuario(),
+                rutAutenticado,
+                rol
+        );
 
         return convertirResponse(reserva);
     }
 
-    public List<ReservaResponse> obtenerPorRut(String rut) {
+
+
+    public List<ReservaResponse> obtenerPorRut(
+            String rut,
+            String rutAutenticado,
+            String rol) {
+
+
+        validarAccesoReserva(
+                rut,
+                rutAutenticado,
+                rol
+        );
 
         return reservaRepository
                 .findByRutUsuario(rut)
@@ -140,6 +189,7 @@ public class ReservaService {
 
         Reserva reserva = buscarEntidad(id);
 
+
         if ("CANCELADA".equalsIgnoreCase(
                 reserva.getEstado())) {
 
@@ -148,8 +198,13 @@ public class ReservaService {
             );
         }
 
+
         validarFechas(request);
 
+
+        validarUsuario(request.getRutUsuario());
+
+        // Consultar habitacion
         HabitacionResponse habitacion =
                 habitacionClient.obtenerHabitacion(
                         request.getHabitacionId()
@@ -158,25 +213,23 @@ public class ReservaService {
         validarHabitacion(habitacion);
         validarCapacidad(request, habitacion);
 
-        long superpuestas =
-                reservaRepository.contarReservasSuperpuestas(
-                        request.getHabitacionId(),
-                        request.getFechaIngreso(),
-                        request.getFechaSalida()
-                );
 
-        /*
-         * Si estamos actualizando la misma reserva,
-         * la consulta podría contarla a ella misma.
-         *
-         * Por ahora permitimos continuar únicamente
-         * cuando no existe otra reserva superpuesta.
-         */
-        if (superpuestas > 1) {
+        long superpuestas =
+                reservaRepository
+                        .contarReservasSuperpuestasExcluyendoId(
+                                request.getHabitacionId(),
+                                request.getFechaIngreso(),
+                                request.getFechaSalida(),
+                                id
+                        );
+
+        if (superpuestas > 0) {
+
             throw new BusinessException(
                     "La habitación ya posee una reserva para esas fechas"
             );
         }
+
 
         long noches = ChronoUnit.DAYS.between(
                 request.getFechaIngreso(),
@@ -186,29 +239,52 @@ public class ReservaService {
         double total =
                 noches * habitacion.getPrecioPorNoche();
 
+
         reserva.setRutUsuario(request.getRutUsuario());
+
         reserva.setHabitacionId(
                 request.getHabitacionId()
         );
+
         reserva.setFechaIngreso(
                 request.getFechaIngreso()
         );
+
         reserva.setFechaSalida(
                 request.getFechaSalida()
         );
+
         reserva.setCantidadHuespedes(
                 request.getCantidadHuespedes()
         );
+
         reserva.setCostoTotal(total);
 
-        return convertirResponse(
-                reservaRepository.save(reserva)
+        Reserva actualizada =
+                reservaRepository.save(reserva);
+
+        log.info(
+                "Reserva {} actualizada correctamente",
+                id
         );
+
+        return convertirResponse(actualizada);
     }
 
-    public ReservaResponse cancelarReserva(Long id) {
+
+    public ReservaResponse cancelarReserva(
+            Long id,
+            String rutAutenticado,
+            String rol) {
 
         Reserva reserva = buscarEntidad(id);
+
+
+        validarAccesoReserva(
+                reserva.getRutUsuario(),
+                rutAutenticado,
+                rol
+        );
 
         if ("CANCELADA".equalsIgnoreCase(
                 reserva.getEstado())) {
@@ -237,6 +313,40 @@ public class ReservaService {
         );
     }
 
+    private void validarAccesoReserva(
+            String rutReserva,
+            String rutAutenticado,
+            String rol) {
+
+        // Comprobar identidad autenticada
+        if (rutAutenticado == null
+                || rutAutenticado.isBlank()) {
+
+            throw new AccessDeniedException(
+                    "No se pudo identificar al usuario autenticado"
+            );
+        }
+
+        if ("ADMIN".equals(rol)
+                || "RECEPCIONISTA".equals(rol)) {
+
+            return;
+        }
+
+        if ("CLIENTE".equals(rol)
+                && rutReserva != null
+                && rutReserva.equalsIgnoreCase(
+                        rutAutenticado)) {
+
+            return;
+        }
+
+        throw new AccessDeniedException(
+                "No tienes permisos para acceder a esta reserva"
+        );
+    }
+
+
     private Reserva buscarEntidad(Long id) {
 
         return reservaRepository.findById(id)
@@ -245,6 +355,19 @@ public class ReservaService {
                                 "Reserva no encontrada con ID: " + id
                         )
                 );
+    }
+
+    private void validarUsuario(String rut) {
+
+        boolean usuarioValido =
+                usuarioClient.validarUsuarioParaReserva(rut);
+
+        if (!usuarioValido) {
+
+            throw new BusinessException(
+                    "El usuario no está habilitado para realizar reservas"
+            );
+        }
     }
 
     private void validarFechas(
@@ -258,6 +381,7 @@ public class ReservaService {
             );
         }
     }
+
 
     private void validarHabitacion(
             HabitacionResponse habitacion) {
@@ -309,24 +433,31 @@ public class ReservaService {
                 new ReservaResponse();
 
         response.setId(reserva.getId());
+
         response.setRutUsuario(
                 reserva.getRutUsuario()
         );
+
         response.setHabitacionId(
                 reserva.getHabitacionId()
         );
+
         response.setFechaIngreso(
                 reserva.getFechaIngreso()
         );
+
         response.setFechaSalida(
                 reserva.getFechaSalida()
         );
+
         response.setCantidadHuespedes(
                 reserva.getCantidadHuespedes()
         );
+
         response.setCostoTotal(
                 reserva.getCostoTotal()
         );
+
         response.setEstado(
                 reserva.getEstado()
         );

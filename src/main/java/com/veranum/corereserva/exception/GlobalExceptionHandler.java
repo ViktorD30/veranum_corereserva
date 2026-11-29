@@ -1,10 +1,16 @@
+
 package com.veranum.corereserva.exception;
 
 import com.veranum.corereserva.dto.ApiResponse;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
+import org.springframework.security.access.AccessDeniedException;
+
 import org.springframework.validation.FieldError;
+
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -15,14 +21,21 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> manejarValidaciones(
+    public ResponseEntity<ApiResponse<Map<String, String>>>
+    manejarValidaciones(
             MethodArgumentNotValidException ex) {
 
         Map<String, String> errores = new HashMap<>();
 
-        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            errores.put(error.getField(), error.getDefaultMessage());
+        for (FieldError error :
+                ex.getBindingResult().getFieldErrors()) {
+
+            errores.put(
+                    error.getField(),
+                    error.getDefaultMessage()
+            );
         }
 
         return ResponseEntity.badRequest().body(
@@ -35,11 +48,15 @@ public class GlobalExceptionHandler {
         );
     }
 
+
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ApiResponse<Object>> manejarNoEncontrado(
+    public ResponseEntity<ApiResponse<Object>>
+    manejarNoEncontrado(
             ResourceNotFoundException ex) {
 
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+        return ResponseEntity.status(
+                HttpStatus.NOT_FOUND
+        ).body(
                 new ApiResponse<>(
                         404,
                         ex.getMessage(),
@@ -50,7 +67,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Object>> manejarNegocio(
+    public ResponseEntity<ApiResponse<Object>>
+    manejarNegocio(
             BusinessException ex) {
 
         return ResponseEntity.badRequest().body(
@@ -63,10 +81,60 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Object>> manejarGeneral(Exception ex) {
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Object>>
+    manejarAccesoDenegado(
+            AccessDeniedException ex) {
+
+        return ResponseEntity.status(
+                HttpStatus.FORBIDDEN
+        ).body(
+                new ApiResponse<>(
+                        403,
+                        "No tienes permisos para realizar esta operacion",
+                        true,
+                        null
+                )
+        );
+    }
+
+    @ExceptionHandler(MicroservicioException.class)
+    public ResponseEntity<ApiResponse<Object>>
+    manejarMicroservicio(
+            MicroservicioException ex) {
+
+        HttpStatus status = ex.getStatus();
+
+        ResponseEntity.BodyBuilder respuesta =
+                ResponseEntity.status(status);
+
+        if (status == HttpStatus.UNAUTHORIZED) {
+
+            respuesta.header(
+                    HttpHeaders.WWW_AUTHENTICATE,
+                    "Bearer"
+            );
+        }
+
+        return respuesta.body(
+                new ApiResponse<>(
+                        status.value(),
+                        ex.getMessage(),
+                        true,
+                        null
+                )
+        );
+    }
+
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Object>>
+    manejarGeneral(Exception ex) {
+
+        return ResponseEntity.status(
+                HttpStatus.INTERNAL_SERVER_ERROR
+        ).body(
                 new ApiResponse<>(
                         500,
                         "Error interno del servidor",

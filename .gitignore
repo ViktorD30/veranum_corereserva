@@ -31,3 +31,13 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Archivos de diagnóstico de la JVM
+hs_err_pid*.log
+replay_pid*.log
+
+# Archivos locales con información sensible
+.env
+.env.*
+!.env.example
+token_jwt*.txt
