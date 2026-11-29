@@ -41,6 +41,9 @@ class ReservaServiceTest {
     @Mock
     private HabitacionClient habitacionClient;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private ReservaService reservaService;
 
@@ -119,6 +122,8 @@ class ReservaServiceTest {
                         "CLIENTE"
                 );
 
+
+        verify(eventPublisher).publishEvent(any(com.veranum.corereserva.event.ReservaEvent.class));
 
         assertNotNull(resultado);
         assertEquals(1L, resultado.getId());

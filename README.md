@@ -1693,3 +1693,185 @@ PERSISTENCIA MYSQL          VERIFICADA
 ```
 
 Proyecto desarrollado para el sistema hotelero **Veranum Core**.
+
+---
+
+# Integración asíncrona con AWS - EP3
+
+## Objetivo
+
+Generar comprobantes digitales de reservas mediante una arquitectura
+orientada a eventos, utilizando Amazon SQS, AWS Lambda y Amazon S3.
+
+## Arquitectura
+
+```text
+Cliente / Postman
+        |
+        v
+Core Reserva - Spring Boot / JWT
+        |
+        v
+Persistencia MySQL
+        |
+        v
+ReservaEventPublisher - AWS SDK Java
+        |
+        v
+Amazon SQS
+        |
+        v
+AWS Lambda - Python
+        |
+        +----> Amazon S3
+        |
+        +----> Amazon CloudWatch
+```
+
+## Servicios AWS
+
+| Servicio | Recurso |
+|---|---|
+| Amazon SQS | veranum-reservas-queue |
+| AWS Lambda | veranum-procesar-reserva |
+| Amazon S3 | veranum-comprobantes-ep3 |
+| CloudWatch | /aws/lambda/veranum-procesar-reserva |
+| Región | us-east-1 |
+
+## Productor de eventos
+
+Core Reserva utiliza AWS SDK for Java 2.x para publicar mensajes.
+
+La clase ReservaEvent representa el evento RESERVA_CREADA.
+
+ReservaEventPublisher publica el evento después de confirmar
+la transacción de persistencia mediante TransactionalEventListener
+con TransactionPhase.AFTER_COMMIT.
+
+## Configuración externa
+
+| Variable | Propósito |
+|---|---|
+| AWS_PROFILE | Perfil local de credenciales AWS |
+| AWS_REGION | Región de los recursos |
+| AWS_SQS_ENABLED | Habilita la integración SQS |
+| AWS_SQS_QUEUE_URL | URL de la cola |
+| JWT_SECRET | Clave compartida para validación JWT |
+
+Las credenciales temporales de AWS Academy deben mantenerse fuera
+del repositorio. En infraestructura AWS se puede utilizar un rol
+de instancia autorizado.
+
+## Ejecutar con SQS habilitado
+
+```powershell
+$env:JWT_SECRET = [Environment]::GetEnvironmentVariable("JWT_SECRET", "User")
+$env:AWS_PROFILE = "veranum-ep3"
+$env:AWS_REGION = "us-east-1"
+$env:AWS_SQS_ENABLED = "true"
+$env:AWS_SQS_QUEUE_URL = Read-Host "URL de Amazon SQS"
+
+java -jar .\target\veranum_corereserva-0.0.1-SNAPSHOT.jar
+```
+
+## Mensaje publicado en SQS
+
+```json
+{
+    "eventoId": "reserva-8-creada",
+    "tipoEvento": "RESERVA_CREADA",
+    "reservaId": 8,
+    "habitacionId": 1,
+    "fechaIngreso": "2026-12-28",
+    "fechaSalida": "2026-12-30",
+    "cantidadHuespedes": 1,
+    "costoTotal": 90000,
+    "estado": "CONFIRMADA",
+    "prueba": false
+}
+```
+
+Los eventos no contienen contraseñas, JWT, RUT ni credenciales AWS.
+
+## Función serverless
+
+El código fuente se encuentra en:
+
+```text
+serverless/lambda_function.py
+```
+
+Los parámetros de referencia del entorno AWS se encuentran en:
+
+```text
+serverless/config.json
+```
+
+Este archivo JSON documenta la configuración y no constituye por sí
+solo una plantilla de infraestructura desplegable.
+
+Lambda recibe mensajes desde SQS, genera un comprobante JSON,
+lo almacena en S3 y registra el resultado en CloudWatch.
+
+## Resultado de la integración
+
+| Verificación | Resultado |
+|---|---|
+| Solicitud autenticada desde Postman | HTTP 201 Created |
+| Reserva registrada | ID 8 |
+| Estado | CONFIRMADA |
+| Persistencia MySQL | Correcta |
+| Publicación SQS desde Java | Correcta |
+| Ejecución automática Lambda | Correcta |
+| Almacenamiento S3 | Correcto |
+| Registros CloudWatch | Correctos |
+
+Comprobante generado:
+
+```text
+comprobantes/reserva-8-creada.json
+```
+
+## Pruebas automatizadas
+
+| Clase | Pruebas aprobadas |
+|---|---:|
+| JwtConfigTest | 4 |
+| SecurityConfigTest | 3 |
+| ReservaServiceTest | 10 |
+| ReservaEventPublisherTest | 2 |
+| VeranumCorereservaApplicationTests | 1 |
+| Total | 20 |
+
+```text
+Tests run: 20
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+Las pruebas del productor utilizan Mockito y no requieren publicar
+mensajes reales en AWS.
+
+## Limitaciones
+
+La publicación en SQS se realiza después del commit de MySQL.
+El envío es síncrono, mientras que el procesamiento mediante
+Lambda es asíncrono.
+
+Si falla la publicación, la reserva permanece almacenada y el error
+se registra en los logs. Una futura implementación de Transactional
+Outbox permitiría recuperar eventos pendientes de publicación.
+
+La cola Standard admite entregas duplicadas. El comprobante utiliza
+una clave estable basada en el identificador del evento para evitar
+generar archivos con nombres diferentes ante un reprocesamiento.
+
+## Indicadores de evaluación relacionados
+
+- IE10: implementación de función serverless.
+- IE11: creación y utilización de una cola cloud.
+- IE13: integración de la función con servicios AWS.
+- IE14: comunicación entre productor y consumidor.
+- IE15: evidencia de integración de extremo a extremo del flujo de reservas.

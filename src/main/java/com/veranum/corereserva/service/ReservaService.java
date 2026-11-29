@@ -16,6 +16,9 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
+import com.veranum.corereserva.event.ReservaEvent;
 
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -29,19 +32,23 @@ public class ReservaService {
     private final ReservaRepository reservaRepository;
     private final UsuarioClient usuarioClient;
     private final HabitacionClient habitacionClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ReservaService(
             ReservaRepository reservaRepository,
             UsuarioClient usuarioClient,
-            HabitacionClient habitacionClient) {
+            HabitacionClient habitacionClient,
+            ApplicationEventPublisher eventPublisher) {
 
         this.reservaRepository = reservaRepository;
         this.usuarioClient = usuarioClient;
         this.habitacionClient = habitacionClient;
+        this.eventPublisher = eventPublisher;
     }
 
 
 
+    @Transactional
     public ReservaResponse crearReserva(
             ReservaRequest request,
             String rutAutenticado,
@@ -130,6 +137,8 @@ public class ReservaService {
                 guardada.getId(),
                 total
         );
+
+        eventPublisher.publishEvent(ReservaEvent.desde(guardada));
 
         return convertirResponse(guardada);
     }
