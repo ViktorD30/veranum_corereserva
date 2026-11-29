@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.sqs.model.SqsException;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class ReservaEventPublisherTest {
@@ -65,7 +66,7 @@ class ReservaEventPublisherTest {
 
         assertEquals(
             "RESERVA_CREADA",
-            json.get("tipoEvento").asText()
+            json.get("tipoEvento").asString()
         );
 
         assertEquals(99L, json.get("reservaId").asLong());
