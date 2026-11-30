@@ -66,8 +66,7 @@ class ReservaEventPublisherTest {
 
         assertEquals(
             "RESERVA_CREADA",
-            json.get("tipoEvento").asString()
-        );
+            json.get("tipoEvento").asString());
 
         assertEquals(99L, json.get("reservaId").asLong());
         assertEquals(90000.0, json.get("costoTotal").asDouble());
