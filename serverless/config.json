@@ -9,7 +9,7 @@
         "timeout": 15,
         "executionRole": "LabRole",
         "environment": {
-            "BUCKET_COMPROBANTES": "veranum-comprobantes-ep3"
+            "BUCKET_COMPROBANTES": "veranum-comprobantes-eft-639736476479"
         }
     },
     "sqs": {
@@ -23,7 +23,7 @@
         "maximumBatchingWindowInSeconds": 0
     },
     "s3": {
-        "bucketName": "veranum-comprobantes-ep3",
+        "bucketName": "veranum-comprobantes-eft-639736476479",
         "blockPublicAccess": true,
         "encryption": "SSE-S3"
     },
